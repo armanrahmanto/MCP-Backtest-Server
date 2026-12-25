@@ -1,6 +1,8 @@
 """Fetch historical closed-date candles through the upstream downloader."""
 from datetime import date, datetime, time, timedelta, timezone
 from tempfile import TemporaryDirectory
+from pathlib import Path
+import shutil
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -28,6 +30,8 @@ def fetch_candles(cache, tmp_dir, symbol, timeframe, start, end, side="BID"):
         raise ValueError("Requested range may exceed candle limit; split range")
     lo = datetime.combine(first, time.min, timezone.utc)
     hi = datetime.combine(last+timedelta(days=1), time.min, timezone.utc)
+    if shutil.disk_usage(tmp_dir).free < 2_000_000_000:
+        raise RuntimeError("Insufficient download disk reserve")
     with TemporaryDirectory(dir=tmp_dir, prefix="duka-") as stage:
         dl = Downloader(stage, workers=2, rate_limit=4, max_retries=3, progress=False)
         codes = dl.resolve_symbols([symbol])
@@ -63,11 +67,15 @@ def fetch_candles(cache, tmp_dir, symbol, timeframe, start, end, side="BID"):
             if not missing:
                 break
         for a,b in missing:
+            if shutil.disk_usage(stage).free < 1_000_000_000:
+                raise RuntimeError("Insufficient download disk reserve")
             lower = datetime.combine(a,time.min,timezone.utc)
             upper = datetime.combine(b+timedelta(days=1),time.min,timezone.utc)
             result = dl.download_series(code, tf=timeframe, start=lower, end=upper, side=side)
             if not result.ok or result.not_yet_published:
                 raise RuntimeError("Incomplete download: "+result.summary())
+            if sum(p.stat().st_size for p in Path(stage).rglob("*") if p.is_file()) > 1_000_000_000:
+                raise RuntimeError("Download staging budget exceeded")
             df = load(stage, code, timeframe, start=lower, end=upper, side=side)
             if df.empty:
                 continue
