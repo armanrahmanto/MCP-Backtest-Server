@@ -47,7 +47,7 @@ def research_run(dataset:str,source:str,params:dict|None=None,algorithm:str="dyn
         raise ValueError("Unknown cached dataset")
     if any(not x.strip() or len(x)>128 for x in (algorithm,category,version)):
         raise ValueError("Invalid algorithm metadata")
-    id_ = store().submit("research",dict(dataset=dataset,algorithm=algorithm,category=category,version=version,source=source,params=params or {}))
+    id_ = store().submit("research",dict(dataset=dataset,execution_mode="dynamic",algorithm=algorithm,category=category,version=version,source=source,params=params or {}))
     return {"job_id":id_,"status":"queued"}
 
 @mcp.tool()
