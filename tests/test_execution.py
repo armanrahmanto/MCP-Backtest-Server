@@ -37,6 +37,13 @@ class ExecutionTests(unittest.TestCase):
         b.bar(100,110,90,100)
         self.assertEqual(b.closed[-1][:3],(t,105,95))
 
+    def test_symbol_constraints(self):
+        b=Broker(1000,0.1,0.1,1,min_lot=0.01,max_lot=2,lot_step=0.01)
+        b.bar(100,100,100,100)
+        for lots,price in [(0.015,105),(3,105),(0.01,105.05)]:
+            with self.assertRaises(ValueError): b.send(1,"stop",lots,price)
+        self.assertIn(b.send(1,"stop",0.01,105),b.pending)
+
     def test_cancel(self):
         b=self.broker()
         t=b.send(1,"stop",1,105)
