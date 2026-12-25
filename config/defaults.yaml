@@ -1,0 +1,16 @@
+backtest:
+  default_candles: 500000
+  max_candles: 1000000
+  max_history_years: 10
+storage:
+  candle_max_bytes: 5000000000
+  format: parquet
+  compression: zstd
+  eviction_policy: lru
+jobs:
+  max_workers: 1 # provisional
+research:
+  reference_language: python
+  targets: [MQL4, MQL5]
+execution:
+  live_trading: false
