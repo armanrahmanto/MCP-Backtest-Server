@@ -61,3 +61,6 @@ Bounded grid optimizer 82f088d, max 32 combinations, chronological 70/30 default
 
 ### M6.2
 Three focused optimizer tests PASS in production dynamic sandbox job ebbbf2af4a8b4aa5ab8f05d6e2a023b6 (holdout isolation, limits/nonfinite metric, minimization). Tests committed 0242f3b; reusable example b2cffcc. Pending deployment and permanent module import acceptance. No service changes.
+
+### M6 production acceptance
+Deployed 6624261, import PASS. External permanent module job ea61055102f54ba8b0fcbef2bb8f29cf completed; best period 50, train net -28.343999999986863, OOS net -34.768999999993866, execution 5.314187526702881s. M6 PASS for bounded chronological cold-start holdout. Next M7 release/recovery. No warmup or walk-forward.
