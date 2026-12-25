@@ -6,3 +6,5 @@ Next: verify foundation files, record memory, read-only VPS audit, resolve depen
 VPS audit and isolated Python environment completed manually. Synthetic 500k/1m candle benchmark PASS; see VPS_BASELINE.md. Next M1 data engine implementation and real-data validation. MCP SSH workspace approval pending; no backtest service deployed. Dependency/license checks remain component-specific.
 
 M1 initial validation/cache/Dukascopy adapter implemented. VPS real XAUUSD M1 smoke test PASS (6840 candles); see M1_VALIDATION.md. Next cache eviction/lease/recovery tests and larger dataset validation; incremental fetching and staging bounds pending. M2 follows M1 critical acceptance.
+
+M1 large real-data test PASS at 8936296: 354401 XAUUSD M1 candles, 92.581 s initial, 0.201 s cache hit, 285.5 MiB RSS; two unit tests PASS. Next overlapping-range reuse and staging quota/recovery; no MCP service deployed yet.
