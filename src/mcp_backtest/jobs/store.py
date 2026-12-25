@@ -95,3 +95,18 @@ class JobStore:
         with self.connection() as db:
             return db.execute("""UPDATE jobs SET status=CASE WHEN cancel_requested=1 THEN 'cancelled' ELSE 'failed' END,
                 error='Worker interrupted',finished=? WHERE status='running'""",(time.time(),)).rowcount
+
+    def research_list(self, dataset=None, limit=20, offset=0):
+        """Bounded history without source or large result payloads."""
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("Invalid pagination")
+        sql = """SELECT id,status,created,finished,
+            json_extract(payload,'$.dataset') AS dataset,
+            json_extract(payload,'$.algorithm') AS algorithm
+            FROM jobs WHERE kind='research'"""
+        args = []
+        if dataset is not None:
+            sql += " AND json_extract(payload,'$.dataset')=?"
+            args.append(dataset)
+        with self.connection() as db:
+            return [dict(r) for r in db.execute(sql+" ORDER BY created DESC,id DESC LIMIT ? OFFSET ?",(*args,limit,offset))]
