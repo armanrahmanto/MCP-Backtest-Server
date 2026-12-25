@@ -15,6 +15,5 @@ def research(data, params):
             b.close(ticket)
             ticket=None
     if ticket is not None: b.close(ticket)
-    return {"candles":i+1 if len(data["close"]) else 0,"trades":len(b.closed),
-            "balance":b.balance,"equity":b.equity,"drawdown":b.drawdown,
+    return {**b.summary(),"candles":len(data["close"]),
             "price_model":"bid_ohlc_fixed_spread","execution":"close_market_conservative_intrabar"}
