@@ -1,7 +1,7 @@
 """Offline single-symbol hedging simulator; OHLC is Bid, spread is fixed."""
 from dataclasses import dataclass
 from math import isfinite
-from mcp_backtest.compat.trading import tick_pnl
+from mcp_backtest.compat.trading import tick_pnl, normalize_price, normalize_lots
 
 @dataclass(frozen=True)
 class Order:
@@ -14,7 +14,7 @@ class Order:
     tp: float | None = None
 
 class Broker:
-    def __init__(self, balance, spread, tick_size, tick_value, commission=0):
+    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None):
         if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
             raise ValueError("Invalid broker parameters")
         self.balance=self.equity=self.peak=balance
@@ -23,12 +23,21 @@ class Broker:
         self.pending,self.positions,self.closed={}, {}, []
         self.ticket=0
         self.bid=None
+        self.lot_spec=(min_lot,max_lot,lot_step)
+        if any(x is not None for x in self.lot_spec):
+            if any(x is None for x in self.lot_spec): raise ValueError('Incomplete lot specification')
+            normalize_lots(min_lot,*self.lot_spec)
 
     def send(self, side, kind, lots, price=0., sl=None, tp=None):
         if side not in (-1,1) or kind not in ("market","stop","limit") or not isfinite(lots) or lots<=0:
             raise ValueError("Invalid order")
         if not all(isfinite(x) for x in (price,sl,tp) if x is not None):
             raise ValueError("Invalid price")
+        if self.lot_spec[0] is not None and abs(normalize_lots(lots,*self.lot_spec)-lots)>1e-10:
+            raise ValueError("Invalid lot step or range")
+        for p in (price if kind!="market" else None,sl,tp):
+            if p is not None and abs(normalize_price(p,self.tick_size)-p)>self.tick_size*1e-8:
+                raise ValueError("Invalid tick alignment")
         if kind=="market":
             if self.bid is None: raise ValueError("No quote")
             price=self.bid+(self.spread if side==1 else 0)
