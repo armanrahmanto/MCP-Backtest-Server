@@ -65,5 +65,10 @@ def result_get(job_id:str) -> dict:
     """Retrieve persistent result, parameters and submitted source."""
     return store().get(job_id)
 
+@mcp.tool()
+def research_list(dataset:str|None=None,limit:int=20,offset:int=0) -> list[dict]:
+    """List persistent research jobs; use result_get for full source and results."""
+    return store().research_list(dataset,limit,offset)
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
