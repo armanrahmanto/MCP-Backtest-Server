@@ -5,3 +5,4 @@ Gap causes unverified. Next: cache eviction/lease/recovery tests, real 500k-scal
 
 ## Large dataset validation
 User SSH output at 893629618d7f8631015608835505c134986afb3a: both unit tests PASS (validation, LRU, active leases, catalog reopen). XAUUSD M1 BID 2025-12-01 through 2026-11-30: 354401 candles, 6159665 bytes, 277 gaps, zero irregular intervals. Initial request 92.581 s, identical cache hit 0.201 s, peak RSS 285.5 MiB. LARGE DATA VALIDATION PASS. Gap causes, abrupt crash recovery, overlapping range reuse and strict staging quota remain unverified.
+Incremental real-data validation PASS at 5b47ab7 (user SSH output): XAUUSD M1 BID 2026-11-01 to 2026-12-18, 48015 candles, 35595 reused, 12420 new, only Dec 1–13 downloaded, 3.971 s, 34 gaps, zero irregular intervals. Overlapping requests reuse data; merged datasets still duplicate storage. Next staging quota and crash reconciliation before M2.
