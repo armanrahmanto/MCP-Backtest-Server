@@ -1,0 +1,100 @@
+"""Offline single-symbol hedging simulator; OHLC is Bid, spread is fixed."""
+from dataclasses import dataclass
+from math import isfinite
+from mcp_backtest.compat.trading import tick_pnl
+
+@dataclass(frozen=True)
+class Order:
+    ticket: int
+    side: int
+    kind: str
+    lots: float
+    price: float
+    sl: float | None = None
+    tp: float | None = None
+
+class Broker:
+    def __init__(self, balance, spread, tick_size, tick_value, commission=0):
+        if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
+            raise ValueError("Invalid broker parameters")
+        self.balance=self.equity=self.peak=balance
+        self.drawdown=0.
+        self.spread,self.tick_size,self.tick_value,self.commission=spread,tick_size,tick_value,commission
+        self.pending,self.positions,self.closed={}, {}, []
+        self.ticket=0
+        self.bid=None
+
+    def send(self, side, kind, lots, price=0., sl=None, tp=None):
+        if side not in (-1,1) or kind not in ("market","stop","limit") or not isfinite(lots) or lots<=0:
+            raise ValueError("Invalid order")
+        if not all(isfinite(x) for x in (price,sl,tp) if x is not None):
+            raise ValueError("Invalid price")
+        if kind=="market":
+            if self.bid is None: raise ValueError("No quote")
+            price=self.bid+(self.spread if side==1 else 0)
+        if (sl is not None and side*(price-sl)<=0) or (tp is not None and side*(tp-price)<=0):
+            raise ValueError("Invalid stops")
+        if kind!="market" and self.bid is not None:
+            quote=self.bid+(self.spread if side==1 else 0)
+            if side*(price-quote)*(1 if kind=="stop" else -1)<=0:
+                raise ValueError("Invalid pending price")
+        self.ticket+=1
+        order=Order(self.ticket,side,kind,lots,price,sl,tp)
+        if kind=="market": self._fill(order,price)
+        else: self.pending[order.ticket]=order
+        if self.bid is not None: self._mark()
+        return order.ticket
+
+    def _fill(self,o,price):
+        self.positions[o.ticket]=(o,price)
+        self.balance-=self.commission*o.lots
+
+    def cancel(self,ticket):
+        del self.pending[ticket]
+
+    def _pnl(self,o,entry,exit):
+        return tick_pnl((exit-entry)*o.side,o.lots,self.tick_size,self.tick_value)
+
+    def _close(self,ticket,price):
+        o,entry=self.positions.pop(ticket)
+        pnl=self._pnl(o,entry,price)-self.commission*o.lots
+        self.balance+=pnl
+        self.closed.append((ticket,entry,price,pnl-self.commission*o.lots))
+
+    def close(self,ticket):
+        o,_=self.positions[ticket]
+        self._close(ticket,self.bid+(self.spread if o.side==-1 else 0))
+        self._mark()
+
+    def _mark(self):
+        self.equity=self.balance+sum(self._pnl(o,p,self.bid+(self.spread if o.side==-1 else 0)) for o,p in self.positions.values())
+        self.peak=max(self.peak,self.equity)
+        self.drawdown=max(self.drawdown,self.peak-self.equity)
+
+    def bar(self,open,high,low,close):
+        if not all(map(isfinite,(open,high,low,close))) or low>min(open,close) or high<max(open,close):
+            raise ValueError("Invalid OHLC")
+        # Conservative candle policy: SL wins; new intrabar entries cannot
+        # claim TP on the entry candle unless filled at its open.
+        new=set()
+        for t,o in list(self.pending.items()):
+            s=self.spread if o.side==1 else 0
+            a,h,l=open+s,high+s,low+s
+            upward=(o.side==1)==(o.kind=="stop")
+            if (h>=o.price if upward else l<=o.price):
+                gap=(a>=o.price if upward else a<=o.price)
+                self._fill(o,a if gap else o.price)
+                del self.pending[t]
+                if not gap: new.add(t)
+        for t,(o,entry) in list(self.positions.items()):
+            s=self.spread if o.side==-1 else 0
+            a,h,l=open+s,high+s,low+s
+            sl=o.sl is not None and (l<=o.sl if o.side==1 else h>=o.sl)
+            tp=o.tp is not None and (h>=o.tp if o.side==1 else l<=o.tp)
+            if sl:
+                price=o.sl if t in new else (min(a,o.sl) if o.side==1 else max(a,o.sl))
+                self._close(t,price)
+            elif tp and t not in new:
+                self._close(t,max(a,o.tp) if o.side==1 else min(a,o.tp))
+        self.bid=close
+        self._mark()
