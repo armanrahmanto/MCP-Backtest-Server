@@ -58,3 +58,6 @@ History query and MCP tool b6da271; optional metadata and source hash 2f3dab6; s
 
 ### M6.1
 Bounded grid optimizer 82f088d, max 32 combinations, chronological 70/30 default, finite score, training-only ranking, cold-start holdout. Actual production dynamic source pilot 959682ddf33f4d8ca4dcf3a4b0545118 completed in 5.418s on 6840 XAUUSD M1 candles. Four periods 50/100/200/400; best 50, training net -28.344 (4788 candles), OOS -34.769 (2052 candles). Functional pilot PASS, not profitable. Module deployment and focused tests pending; no production changes. Next test split isolation, bounds and metric handling; provide reusable example and deploy. No warmup or walk-forward yet.
+
+### M6.2
+Three focused optimizer tests PASS in production dynamic sandbox job ebbbf2af4a8b4aa5ab8f05d6e2a023b6 (holdout isolation, limits/nonfinite metric, minimization). Tests committed 0242f3b; reusable example b2cffcc. Pending deployment and permanent module import acceptance. No service changes.
