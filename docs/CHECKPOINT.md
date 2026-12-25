@@ -8,3 +8,5 @@ VPS audit and isolated Python environment completed manually. Synthetic 500k/1m 
 M1 initial validation/cache/Dukascopy adapter implemented. VPS real XAUUSD M1 smoke test PASS (6840 candles); see M1_VALIDATION.md. Next cache eviction/lease/recovery tests and larger dataset validation; incremental fetching and staging bounds pending. M2 follows M1 critical acceptance.
 
 M1 large real-data test PASS at 8936296: 354401 XAUUSD M1 candles, 92.581 s initial, 0.201 s cache hit, 285.5 MiB RSS; two unit tests PASS. Next overlapping-range reuse and staging quota/recovery; no MCP service deployed yet.
+
+Incremental real-data validation PASS at 5b47ab7 (user SSH output): XAUUSD M1 BID 2026-11-01 to 2026-12-18, 48015 candles, 35595 reused, 12420 new, only Dec 1–13 downloaded, 3.971 s, 34 gaps, zero irregular intervals. Overlapping requests reuse data; merged datasets still duplicate storage. Next staging quota and crash reconciliation before M2.
