@@ -1,0 +1,5 @@
+# Architecture
+Single modular Python MCP service, SQLite persistent jobs and bounded worker processes. AI supplies algorithms and structured parameters; validate restricted execution before enabling arbitrary Python submission. No embedded AI. Tools: data catalog/fetch/import, research/backtest/optimize, job status/cancel, result retrieval/comparison, library search/save.
+Data: Dukascopy candidate, UTC Parquet, incremental downloads, 5 GB candle LRU, protect active jobs and reconcile manifests. Record broker timezone and data rights. Tick/artifact quotas pending.
+Research: NumPy/Numba, independent MQL-compatible functions. Benchmark NautilusTrader vs Backtesting.py before selecting execution engine. Candle ambiguity and tick Bid/Ask explicit. Optuna later. SQLite indexes algorithms/runs/results/artifacts; Parquet detailed results; Forex-EA-Lab permanent reusable source and summaries; MCP Memory durable development decisions.
+Python 3.13 candidate pending dependency audit. Authenticated transport, nonroot worker, bounded CPU/RAM/disk/time, no live trading or credentials. No Redis/Kubernetes.
