@@ -15,7 +15,7 @@ class Order:
     tp: float | None = None
 
 class Broker:
-    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None, margin_spec=None):
+    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None, margin_spec=None, stop_out_level=50., stop_out_mode='percent'):
         if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
             raise ValueError("Invalid broker parameters")
         self.initial_balance=balance
@@ -26,7 +26,13 @@ class Broker:
         if margin_spec is not None and not isinstance(margin_spec, MarginSpec):
             raise ValueError('Invalid margin specification')
         self.margin_spec=margin_spec
+        if stop_out_mode not in ('percent','money') or not isfinite(stop_out_level) or stop_out_level<0:
+            raise ValueError("Invalid stop out")
+        self.stop_out_level,self.stop_out_mode=stop_out_level,stop_out_mode
         self.rejected_orders=0
+        self.stop_out_count=0
+        self.account_ruin=False
+        self.min_equity=balance
         self.ticket=0
         self.bid=None
         self.lot_spec=(min_lot,max_lot,lot_step)
@@ -53,6 +59,9 @@ class Broker:
             quote=self.bid+(self.spread if side==1 else 0)
             if side*(price-quote)*(1 if kind=="stop" else -1)<=0:
                 raise ValueError("Invalid pending price")
+        if self.margin_spec is not None and self.account_ruin:
+            self.rejected_orders+=1
+            return -1
         self.ticket+=1
         order=Order(self.ticket,side,kind,lots,price,sl,tp)
         if kind=="market":
@@ -83,7 +92,7 @@ class Broker:
     def _fill(self,o,price):
         if self.margin_spec is not None:
             bid=price-(self.spread if o.side==1 else 0)
-            if not self.account_snapshot(bid,(o,price)).can_open:
+            if self.account_ruin or not self.account_snapshot(bid,(o,price)).can_open:
                 self.rejected_orders+=1
                 return False
         self.positions[o.ticket]=(o,price)
@@ -107,7 +116,32 @@ class Broker:
         self._close(ticket,self.bid+(self.spread if o.side==-1 else 0))
         self._mark()
 
+    def _risk(self,bid):
+        if self.margin_spec is None:
+            return
+        a=self.account_snapshot(bid)
+        self.min_equity=min(self.min_equity,a.equity)
+        self.peak=max(self.peak,a.equity)
+        self.drawdown=max(self.drawdown,self.peak-a.equity)
+        self.account_ruin=self.account_ruin or a.ruined
+        while self.positions:
+            level=a.margin_level if self.stop_out_mode=='percent' else a.free_margin
+            if not self.account_ruin and (level is None or level>self.stop_out_level):
+                break
+            t=min(self.positions,key=lambda t: (
+                self._pnl(*self.positions[t],bid+(self.spread if self.positions[t][0].side==-1 else 0)),t))
+            o,_=self.positions[t]
+            self._close(t,bid+(self.spread if o.side==-1 else 0))
+            self.stop_out_count+=1
+            a=self.account_snapshot(bid)
+            self.min_equity=min(self.min_equity,a.equity)
+            self.drawdown=max(self.drawdown,self.peak-a.equity)
+            self.account_ruin=self.account_ruin or a.ruined
+        if self.account_ruin:
+            self.pending.clear()
+
     def _mark(self):
+        self._risk(self.bid)
         self.equity=self.balance+sum(self._pnl(o,p,self.bid+(self.spread if o.side==-1 else 0)) for o,p in self.positions.values())
         self.peak=max(self.peak,self.equity)
         self.drawdown=max(self.drawdown,self.peak-self.equity)
@@ -134,7 +168,9 @@ class Broker:
             a=self.account_snapshot()
             result.update(floating_pnl=a.floating_pnl,used_margin=a.used_margin,
                           free_margin=a.free_margin,margin_level=a.margin_level,
-                          leverage=self.margin_spec.leverage,rejected_orders=self.rejected_orders)
+                          leverage=self.margin_spec.leverage,rejected_orders=self.rejected_orders,
+                          stop_out_count=self.stop_out_count,account_ruin=self.account_ruin,
+                          min_equity=self.min_equity)
         return result
 
     def bar(self,open,high,low,close):
