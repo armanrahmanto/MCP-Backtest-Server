@@ -190,6 +190,10 @@ class Broker:
             if o.side*(q-o.price)*(1 if o.kind=="stop" else -1)>=0:
                 del self.pending[t]
                 if self._fill(o,q):
+                    exit_quote=bid+(self.spread if o.side==-1 else 0)
+                    if ((o.sl is not None and o.side*(exit_quote-o.sl)<=0) or
+                            (o.tp is not None and o.side*(exit_quote-o.tp)>=0)):
+                        self._close(t,exit_quote)
                     self._mark()
 
     def _segment(self,end):
@@ -220,6 +224,10 @@ class Broker:
             self._quote(target)
 
     def _margin_bar(self,open,high,low,close):
+        if not self.positions and not self.pending:
+            self.bid=close
+            self._mark()
+            return
         self._quote(open)
         # Deterministic adverse-first path for exposure at the open.
         low_first=self.account_snapshot(low).equity<=self.account_snapshot(high).equity
