@@ -1,0 +1,11 @@
+# Optional account and margin simulator
+
+Use Broker(..., margin_spec=MarginSpec(leverage=100, contract_size=100), stop_out_level=50). Without margin_spec, legacy OHLC execution remains the default.
+
+All monetary amounts are in deposit currency. Configure tick size/value, spread and per-side commission independently. Margin modes: notional (lots × contract × Bid / leverage), forex (lots × contract / leverage), fixed (lots × margin_per_lot); all multiplied by conversion_rate. Hedge margin is gross or larger_leg. These are simplified broker-specific models, not exact MT4/MT5 parity. Pending orders reserve no margin; activation checks projected equity including spread and entry commission. Rejected market orders return -1; rejected pending activations are removed and counted.
+
+Equity = balance + floating P/L; free margin = equity - used margin; margin level = 100 × equity / used margin (None if zero margin). Stop out uses percent margin level or money free margin; default 50 percent. Worst floating loss is liquidated first, ticket breaks ties. Equity <= 0 latches ruin, liquidates remaining positions, clears pending orders and rejects subsequent orders. Negative balances are retained.
+
+OHLC is Bid with fixed spread. Optional engine chooses adverse-first extreme based on exposure at open, walks crossed order and risk levels, and processes existing exits before pending fills at the same quote. This is one deterministic path, not guaranteed worst case or tick reconstruction. Gap fills use observed quote. No swaps, dynamic conversion, tiered leverage, multi-symbol margin, MT5 netting or negative balance protection. Floating-point thresholds and broker execution policies can differ. Manual MetaTrader comparison remains necessary.
+
+Validation: candidate c494db4, dynamic source on VPS, job 6b585928fe504e60a5ad89a438cf76b3: nine focused cases PASS. Earlier hedge assertions were incorrect because the path revisited the high after low; corrected test isolates segments. Benchmark job 6cbfa216147f4ae8ba73df7b463bf7a8: 354401 synthetic candles, entry every 100, holding 10; legacy 2.1034 s, margin 13.1794 s. Not a market-data strategy benchmark. Earlier len(data) benchmark invalid (six fields). Production deployment and installed-module test pending.
