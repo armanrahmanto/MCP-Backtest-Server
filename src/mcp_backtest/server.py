@@ -39,13 +39,15 @@ def data_fetch(symbol:str,timeframe:str,start:str,end:str,side:str="BID") -> dic
     return {"job_id":id_,"status":"queued"}
 
 @mcp.tool()
-def research_run(dataset:str,source:str,params:dict|None=None) -> dict:
+def research_run(dataset:str,source:str,params:dict|None=None,algorithm:str="dynamic",category:str="uncategorized",version:str="1") -> dict:
     """Queue Python source defining research(data, params), returning a JSON dictionary."""
     if not source.strip() or len(source.encode())>65536:
         raise ValueError("Source must contain 1–65536 bytes")
     if not any(r["key"]==dataset for r in data_catalog()):
         raise ValueError("Unknown cached dataset")
-    id_ = store().submit("research",dict(dataset=dataset,algorithm="dynamic",source=source,params=params or {}))
+    if any(not x.strip() or len(x)>128 for x in (algorithm,category,version)):
+        raise ValueError("Invalid algorithm metadata")
+    id_ = store().submit("research",dict(dataset=dataset,algorithm=algorithm,category=category,version=version,source=source,params=params or {}))
     return {"job_id":id_,"status":"queued"}
 
 @mcp.tool()
@@ -66,9 +68,9 @@ def result_get(job_id:str) -> dict:
     return store().get(job_id)
 
 @mcp.tool()
-def research_list(dataset:str|None=None,limit:int=20,offset:int=0) -> list[dict]:
+def research_list(dataset:str|None=None,limit:int=20,offset:int=0,category:str|None=None,algorithm:str|None=None) -> list[dict]:
     """List persistent research jobs; use result_get for full source and results."""
-    return store().research_list(dataset,limit,offset)
+    return store().research_list(dataset,limit,offset,category,algorithm)
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
