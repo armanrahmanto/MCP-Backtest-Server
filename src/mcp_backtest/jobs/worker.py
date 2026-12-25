@@ -31,13 +31,14 @@ class Worker:
         return True
 
     def research(self,id_,p):
-        if p.get("algorithm") not in ("osma_summary","dynamic"):
+        mode = p.get("execution_mode", "dynamic" if p.get("source") else p.get("algorithm"))
+        if mode not in ("osma_summary","dynamic"):
             raise ValueError("Unknown research algorithm")
         source = p.get("source","")
         if not isinstance(source,str) or len(source.encode()) > 65536:
             raise ValueError("Invalid source size")
         with self.cache.lease(p["dataset"]) as path, TemporaryFile(dir=self.tmp_dir) as output:
-            request = json.dumps({"path":"/dataset.parquet","algorithm":p["algorithm"],"params":p.get("params",{}),"source":source})
+            request = json.dumps({"path":"/dataset.parquet","algorithm":mode,"params":p.get("params",{}),"source":source})
             env = {k:v for k,v in os.environ.items() if k in ("PATH","PYTHONPATH","LANG","TMPDIR")}
             env.update(OPENBLAS_NUM_THREADS="1",OMP_NUM_THREADS="1",PYTHONDONTWRITEBYTECODE="1")
             with subprocess.Popen(command(path),
