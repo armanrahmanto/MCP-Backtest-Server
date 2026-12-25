@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import hashlib
+import shutil
 import sqlite3
 import tempfile
 import time
@@ -26,7 +27,17 @@ class CandleCache:
              end INTEGER NOT NULL, accessed INTEGER NOT NULL)""")
         with self.db:
             for (id_,) in self.db.execute("SELECT id FROM datasets").fetchall():
-                if not self._path(id_).is_file():
+                path = self._path(id_)
+                try:
+                    size = path.stat().st_size
+                    recorded = self.db.execute("SELECT bytes FROM datasets WHERE id=?", (id_,)).fetchone()[0]
+                    if size != recorded:
+                        raise ValueError("Cache size mismatch")
+                    if pq.ParquetFile(path).metadata.num_rows != self.db.execute(
+                            "SELECT candles FROM datasets WHERE id=?", (id_,)).fetchone()[0]:
+                        raise ValueError("Cache row mismatch")
+                except (OSError, ValueError):
+                    path.unlink(missing_ok=True)
                     self.db.execute("DELETE FROM datasets WHERE id=?", (id_,))
             known = {r[0] for r in self.db.execute("SELECT id FROM datasets")}
             for path in self.root.glob("*.parquet"):
@@ -34,6 +45,14 @@ class CandleCache:
                     path.unlink()
             for path in self.root.glob("stage-*.tmp"):
                 path.unlink()
+            rows = self.db.execute("SELECT id,bytes FROM datasets ORDER BY accessed").fetchall()
+            excess = sum(b for _, b in rows) - self.limit
+            for id_, size in rows:
+                if excess <= 0:
+                    break
+                self._path(id_).unlink(missing_ok=True)
+                self.db.execute("DELETE FROM datasets WHERE id=?", (id_,))
+                excess -= size
 
     def _path(self, id_):
         return self.root / (id_ + ".parquet")
@@ -54,6 +73,8 @@ class CandleCache:
         with self.lock:
             if self.active.get(id_):
                 raise RuntimeError("Dataset in use")
+            if shutil.disk_usage(self.root).free < 1_000_000_000 + table.nbytes * 2:
+                raise RuntimeError("Insufficient disk reserve")
             with tempfile.NamedTemporaryFile(dir=self.root, prefix="stage-", suffix=".tmp", delete=False) as f:
                 stage = Path(f.name)
             try:
