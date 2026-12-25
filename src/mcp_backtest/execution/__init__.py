@@ -1,6 +1,7 @@
 """Offline single-symbol hedging simulator; OHLC is Bid, spread is fixed."""
 from dataclasses import dataclass
 from math import isfinite
+from .account import MarginSpec, AccountSnapshot
 from mcp_backtest.compat.trading import tick_pnl, normalize_price, normalize_lots
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class Order:
     tp: float | None = None
 
 class Broker:
-    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None):
+    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None, margin_spec=None):
         if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
             raise ValueError("Invalid broker parameters")
         self.initial_balance=balance
@@ -22,6 +23,10 @@ class Broker:
         self.drawdown=0.
         self.spread,self.tick_size,self.tick_value,self.commission=spread,tick_size,tick_value,commission
         self.pending,self.positions,self.closed={}, {}, []
+        if margin_spec is not None and not isinstance(margin_spec, MarginSpec):
+            raise ValueError('Invalid margin specification')
+        self.margin_spec=margin_spec
+        self.rejected_orders=0
         self.ticket=0
         self.bid=None
         self.lot_spec=(min_lot,max_lot,lot_step)
@@ -50,14 +55,40 @@ class Broker:
                 raise ValueError("Invalid pending price")
         self.ticket+=1
         order=Order(self.ticket,side,kind,lots,price,sl,tp)
-        if kind=="market": self._fill(order,price)
+        if kind=="market":
+            if not self._fill(order,price): return -1
         else: self.pending[order.ticket]=order
         if self.bid is not None: self._mark()
         return order.ticket
 
+    def account_snapshot(self, bid=None, candidate=None):
+        if self.margin_spec is None:
+            raise ValueError("Margin simulation disabled")
+        bid=self.bid if bid is None else bid
+        positions=list(self.positions.values())
+        balance=self.balance
+        if candidate is not None:
+            o,price=candidate
+            positions.append(candidate)
+            balance-=self.commission*o.lots
+        if not positions:
+            return AccountSnapshot(balance,0.,0.)
+        if bid is None:
+            raise ValueError("No quote")
+        buy=sum(o.lots for o,_ in positions if o.side==1)
+        sell=sum(o.lots for o,_ in positions if o.side==-1)
+        floating=sum(self._pnl(o,p,bid+(self.spread if o.side==-1 else 0)) for o,p in positions)
+        return AccountSnapshot(balance,floating,self.margin_spec.used_margin(buy,sell,bid))
+
     def _fill(self,o,price):
+        if self.margin_spec is not None:
+            bid=price-(self.spread if o.side==1 else 0)
+            if not self.account_snapshot(bid,(o,price)).can_open:
+                self.rejected_orders+=1
+                return False
         self.positions[o.ticket]=(o,price)
         self.balance-=self.commission*o.lots
+        return True
 
     def cancel(self,ticket):
         del self.pending[ticket]
@@ -89,7 +120,7 @@ class Broker:
         wins=sum(p>0 for p in profits)
         losses=sum(p<0 for p in profits)
         net=gross_profit-gross_loss
-        return dict(schema_version=1,initial_balance=self.initial_balance,
+        result=dict(schema_version=1,initial_balance=self.initial_balance,
                     balance=self.balance,equity=self.equity,trades=n,
                     wins=wins,losses=losses,breakeven=n-wins-losses,
                     gross_profit=gross_profit,gross_loss=gross_loss,net_profit=net,
@@ -99,6 +130,12 @@ class Broker:
                     drawdown=self.drawdown,open_positions=len(self.positions),
                     pending_orders=len(self.pending),
                     drawdown_model="marked_equity_not_intrabar")
+        if self.margin_spec is not None:
+            a=self.account_snapshot()
+            result.update(floating_pnl=a.floating_pnl,used_margin=a.used_margin,
+                          free_margin=a.free_margin,margin_level=a.margin_level,
+                          leverage=self.margin_spec.leverage,rejected_orders=self.rejected_orders)
+        return result
 
     def bar(self,open,high,low,close):
         if not all(map(isfinite,(open,high,low,close))) or low>min(open,close) or high<max(open,close):
@@ -112,9 +149,9 @@ class Broker:
             upward=(o.side==1)==(o.kind=="stop")
             if (h>=o.price if upward else l<=o.price):
                 gap=(a>=o.price if upward else a<=o.price)
-                self._fill(o,a if gap else o.price)
+                filled=self._fill(o,a if gap else o.price)
                 del self.pending[t]
-                if not gap: new.add(t)
+                if filled and not gap: new.add(t)
         for t,(o,entry) in list(self.positions.items()):
             s=self.spread if o.side==-1 else 0
             a,h,l=open+s,high+s,low+s
