@@ -68,3 +68,7 @@ Deployed 6624261, import PASS. External permanent module job ea61055102f54ba8b0f
 
 ## Account & Margin Simulator — 2026-12-26
 M1–M6 implemented; candidate c494db4 passed nine focused dynamic VPS tests (job 6b585928fe504e60a5ad89a438cf76b3). Regression source in tests/test_account_margin.py; assumptions and benchmark in docs/ACCOUNT_MARGIN.md. M7 documentation complete; production deployment and installed-module smoke test pending. Legacy default preserved. No live trading. Resume with deployment using established VPS procedure; do not repeat dynamic tests unnecessarily.
+
+
+### Account margin production acceptance — PASS
+Deployed bf486af via root VPS procedure; import PASS, API and worker active. Tunnel stopped during service restart and was started separately; connector refresh succeeded. Workspace permanent regression 9/9 PASS via python3 (247 ms). External production sandbox job 4d8cee5e870147f3b94affde9aa1990a imported installed module and returned all nine cases PASS. Milestone closed for optional single-symbol OHLC scope; native MT parity and tick replay remain unverified. Future deployment must check dedicated backtest tunnel after service restart.
