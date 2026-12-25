@@ -10,3 +10,5 @@ M1 initial validation/cache/Dukascopy adapter implemented. VPS real XAUUSD M1 sm
 M1 large real-data test PASS at 8936296: 354401 XAUUSD M1 candles, 92.581 s initial, 0.201 s cache hit, 285.5 MiB RSS; two unit tests PASS. Next overlapping-range reuse and staging quota/recovery; no MCP service deployed yet.
 
 Incremental real-data validation PASS at 5b47ab7 (user SSH output): XAUUSD M1 BID 2026-11-01 to 2026-12-18, 48015 candles, 35595 reused, 12420 new, only Dec 1–13 downloaded, 3.971 s, 34 gaps, zero irregular intervals. Overlapping requests reuse data; merged datasets still duplicate storage. Next staging quota and crash reconciliation before M2.
+
+M1 acceptance: PASS at 422ce65, user VPS output 2026-12-25. Both unit tests PASS (2.599 s), simulated missing/damaged/orphan/staging file recovery PASS. TMPDIR must be /var/lib/mcp-backtest/tmp because /tmp tmpfs is smaller than disk reserve. M1 closed for MVP; staging checks are soft, abrupt crash and same-size corruption not verified, tick data deferred. Next M2 Python–MQL compatibility. No MCP service deployed.
