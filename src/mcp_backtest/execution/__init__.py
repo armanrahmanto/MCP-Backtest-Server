@@ -170,12 +170,68 @@ class Broker:
                           free_margin=a.free_margin,margin_level=a.margin_level,
                           leverage=self.margin_spec.leverage,rejected_orders=self.rejected_orders,
                           stop_out_count=self.stop_out_count,account_ruin=self.account_ruin,
-                          min_equity=self.min_equity)
+                          min_equity=self.min_equity,
+                          drawdown_model='sampled_ohlc_adverse_first_path')
         return result
+
+    def _quote(self,bid):
+        self.bid=bid
+        # Existing exits precede pending activation at the same quote.
+        for t,(o,_) in list(self.positions.items()):
+            q=bid+(self.spread if o.side==-1 else 0)
+            if ((o.sl is not None and o.side*(q-o.sl)<=0) or
+                    (o.tp is not None and o.side*(q-o.tp)>=0)):
+                self._close(t,q)
+        self._mark()
+        for t,o in list(self.pending.items()):
+            if t not in self.pending:
+                continue
+            q=bid+(self.spread if o.side==1 else 0)
+            if o.side*(q-o.price)*(1 if o.kind=="stop" else -1)>=0:
+                del self.pending[t]
+                if self._fill(o,q):
+                    self._mark()
+
+    def _segment(self,end):
+        # Walk crossed order levels and account-risk thresholds in price order.
+        while self.bid != end:
+            start=self.bid
+            direction=1 if end>start else -1
+            levels=[end]
+            for o in self.pending.values():
+                levels.append(o.price-(self.spread if o.side==1 else 0))
+            for o,_ in self.positions.values():
+                levels.extend(p-(self.spread if o.side==-1 else 0)
+                              for p in (o.sl,o.tp) if p is not None)
+            if self.positions:
+                a,b=self.account_snapshot(start),self.account_snapshot(end)
+                def risk_value(x):
+                    if self.stop_out_mode=="money":
+                        return x.free_margin-self.stop_out_level
+                    return x.equity-x.used_margin*self.stop_out_level/100.
+                for v,w in ((a.equity,b.equity),(risk_value(a),risk_value(b))):
+                    if v>0 and w<=0:
+                        crossing=start+(end-start)*v/(v-w)
+                        # Move one representable quote beyond the threshold.
+                        from math import nextafter
+                        levels.append(nextafter(crossing,end))
+            target=min((p for p in levels if 0<direction*(p-start)<=direction*(end-start)),
+                       key=lambda p: direction*(p-start))
+            self._quote(target)
+
+    def _margin_bar(self,open,high,low,close):
+        self._quote(open)
+        # Deterministic adverse-first path for exposure at the open.
+        low_first=self.account_snapshot(low).equity<=self.account_snapshot(high).equity
+        for target in ((low,high,close) if low_first else (high,low,close)):
+            self._segment(target)
 
     def bar(self,open,high,low,close):
         if not all(map(isfinite,(open,high,low,close))) or low>min(open,close) or high<max(open,close):
             raise ValueError("Invalid OHLC")
+        if self.margin_spec is not None:
+            self._margin_bar(open,high,low,close)
+            return
         # Conservative candle policy: SL wins; new intrabar entries cannot
         # claim TP on the entry candle unless filled at its open.
         new=set()
