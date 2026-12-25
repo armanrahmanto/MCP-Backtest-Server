@@ -1,6 +1,6 @@
 # MCP Backtest Server
 
-Offline AI-driven trading research on VPS, with Python reference algorithms designed for MQL4/MQL5 portability. M1–M6 accepted in production; v1 release preparation.
+Offline AI-driven trading research on VPS, with Python reference algorithms designed for MQL4/MQL5 portability. M1–M6 accepted in production; v1.0.0 source finalized, release tag pending.
 
 ## Workflow
 1. Inspect `server_status` and `data_catalog`.
