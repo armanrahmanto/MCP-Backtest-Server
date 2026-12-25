@@ -1,0 +1,28 @@
+[Unit]
+Description=MCP Backtest Research Worker
+After=network-online.target
+
+[Service]
+Type=simple
+User=mcpbacktest
+Group=mcpbacktest
+WorkingDirectory=/opt/mcp-backtest/repo
+Environment=PYTHONPATH=/opt/mcp-backtest/repo/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TMPDIR=/var/lib/mcp-backtest/tmp
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=OMP_NUM_THREADS=1
+ExecStart=/opt/mcp-backtest/.venv/bin/python -m mcp_backtest.jobs.service
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+MemoryHigh=512M
+MemoryMax=768M
+MemorySwapMax=128M
+CPUQuota=80%
+TasksMax=64
+Nice=10
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
