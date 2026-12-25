@@ -1,0 +1,2 @@
+# Research protocol
+Record algorithm ID/version/category, purpose, pseudocode, inputs/outputs, dataset provenance, parameters, assumptions, functional tests, results and failures. Separate indicator research from execution and profitability. Record MFE/MAE, delay and sensitivity where relevant; chronological OOS for optimization. Avoid lookahead/repaint. Persist compact summaries and reusable source in Forex-EA-Lab; detailed artifacts on VPS with limits pending. No live execution.
