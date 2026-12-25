@@ -17,6 +17,7 @@ class Broker:
     def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None):
         if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
             raise ValueError("Invalid broker parameters")
+        self.initial_balance=balance
         self.balance=self.equity=self.peak=balance
         self.drawdown=0.
         self.spread,self.tick_size,self.tick_value,self.commission=spread,tick_size,tick_value,commission
@@ -79,6 +80,25 @@ class Broker:
         self.equity=self.balance+sum(self._pnl(o,p,self.bid+(self.spread if o.side==-1 else 0)) for o,p in self.positions.values())
         self.peak=max(self.peak,self.equity)
         self.drawdown=max(self.drawdown,self.peak-self.equity)
+
+    def summary(self):
+        profits=[p for _,_,_,p in self.closed]
+        n=len(profits)
+        gross_profit=sum(p for p in profits if p>0)
+        gross_loss=-sum(p for p in profits if p<0)
+        wins=sum(p>0 for p in profits)
+        losses=sum(p<0 for p in profits)
+        net=gross_profit-gross_loss
+        return dict(schema_version=1,initial_balance=self.initial_balance,
+                    balance=self.balance,equity=self.equity,trades=n,
+                    wins=wins,losses=losses,breakeven=n-wins-losses,
+                    gross_profit=gross_profit,gross_loss=gross_loss,net_profit=net,
+                    profit_factor=gross_profit/gross_loss if gross_loss else None,
+                    win_rate=100*wins/n if n else None,
+                    expected_payoff=net/n if n else None,
+                    drawdown=self.drawdown,open_positions=len(self.positions),
+                    pending_orders=len(self.pending),
+                    drawdown_model="marked_equity_not_intrabar")
 
     def bar(self,open,high,low,close):
         if not all(map(isfinite,(open,high,low,close))) or low>min(open,close) or high<max(open,close):
