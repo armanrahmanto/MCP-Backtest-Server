@@ -1,5 +1,6 @@
 """SQLite queue for a single worker; each operation owns its connection."""
 import json
+import hashlib
 import sqlite3
 import time
 import uuid
@@ -29,6 +30,9 @@ class JobStore:
     def submit(self,kind,payload):
         if kind not in ("research","data_fetch"):
             raise ValueError("Unsupported job kind")
+        if kind == "research":
+            payload = dict(payload)
+            payload["source_sha256"] = hashlib.sha256(payload.get("source","").encode()).hexdigest()
         encoded = json.dumps(payload,allow_nan=False)
         if len(encoded.encode()) > 262144:
             raise ValueError("Payload too large")
@@ -96,17 +100,24 @@ class JobStore:
             return db.execute("""UPDATE jobs SET status=CASE WHEN cancel_requested=1 THEN 'cancelled' ELSE 'failed' END,
                 error='Worker interrupted',finished=? WHERE status='running'""",(time.time(),)).rowcount
 
-    def research_list(self, dataset=None, limit=20, offset=0):
+    def research_list(self, dataset=None, limit=20, offset=0, category=None, algorithm=None):
         """Bounded history without source or large result payloads."""
         if not 1 <= limit <= 100 or offset < 0:
             raise ValueError("Invalid pagination")
         sql = """SELECT id,status,created,finished,
             json_extract(payload,'$.dataset') AS dataset,
-            json_extract(payload,'$.algorithm') AS algorithm
+            json_extract(payload,'$.algorithm') AS algorithm,
+            json_extract(payload,'$.category') AS category,
+            json_extract(payload,'$.version') AS version,
+            json_extract(payload,'$.source_sha256') AS source_sha256
             FROM jobs WHERE kind='research'"""
         args = []
         if dataset is not None:
             sql += " AND json_extract(payload,'$.dataset')=?"
             args.append(dataset)
+        for field,value in (("category",category),("algorithm",algorithm)):
+            if value is not None:
+                sql += f" AND json_extract(payload,'$.{field}')=?"
+                args.append(value)
         with self.connection() as db:
             return [dict(r) for r in db.execute(sql+" ORDER BY created DESC,id DESC LIMIT ? OFFSET ?",(*args,limit,offset))]
