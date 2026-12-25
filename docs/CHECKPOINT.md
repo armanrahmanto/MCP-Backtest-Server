@@ -64,3 +64,7 @@ Three focused optimizer tests PASS in production dynamic sandbox job ebbbf2af4a8
 
 ### M6 production acceptance
 Deployed 6624261, import PASS. External permanent module job ea61055102f54ba8b0fcbef2bb8f29cf completed; best period 50, train net -28.343999999986863, OOS net -34.768999999993866, execution 5.314187526702881s. M6 PASS for bounded chronological cold-start holdout. Next M7 release/recovery. No warmup or walk-forward.
+
+
+## Account & Margin Simulator — 2026-12-26
+M1–M6 implemented; candidate c494db4 passed nine focused dynamic VPS tests (job 6b585928fe504e60a5ad89a438cf76b3). Regression source in tests/test_account_margin.py; assumptions and benchmark in docs/ACCOUNT_MARGIN.md. M7 documentation complete; production deployment and installed-module smoke test pending. Legacy default preserved. No live trading. Resume with deployment using established VPS procedure; do not repeat dynamic tests unnecessarily.
