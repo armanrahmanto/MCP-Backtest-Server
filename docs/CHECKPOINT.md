@@ -37,3 +37,8 @@ M3 functional acceptance PASS 2026-12-26: independent OpenAI secure tunnel insta
 - 807c6b4 fixes opening quote priority; 6bbcb0c persists five passing regression tests (four pending types, hedge costs, opening gap, ambiguous entry, cancellation). Tests executed on VPS against exact candidate source loaded in memory, not a fresh checkout.
 - f2adeb6 adds examples/periodic_execution.py. VPS contract smoke: 1000 constant bars, 10 trades, balance/equity 990 from 1000, drawdown 10, spread 1, process 217 ms. JSON serialization passed.
 - Candle prototype and research contract implemented. Acceptance remains conditional: fresh workspace sync, actual Bubblewrap job with adapter, broker lot/tick constraints, and deployment verification pending. No production service changes. Native tick, margin, swap, stop-out and intrabar equity drawdown unsupported. Next verify isolated sandbox, then decide deployment separately.
+
+### M4 checkout validation
+- de23ed7 and 179720a add optional lot constraints and explicit pending/SL/TP tick alignment. Six regression tests passed on actual synced VPS checkout 179720a (0.005s).
+- MCP SSH sync succeeded; transient STALE_REVISION resolved on retry. Nested Bubblewrap probe failed with namespace permission denied inside SSH execution environment; this does not establish a failure of the existing production worker sandbox.
+- M4 CONDITIONAL PASS, source complete for limited candle prototype. Remaining acceptance: isolated worker sandbox run with current adapter and example; no production changes authorized for this test. Do not repeat benchmarks or passed tests unless code changes.
