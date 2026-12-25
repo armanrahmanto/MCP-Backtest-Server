@@ -42,3 +42,8 @@ M3 functional acceptance PASS 2026-12-26: independent OpenAI secure tunnel insta
 - de23ed7 and 179720a add optional lot constraints and explicit pending/SL/TP tick alignment. Six regression tests passed on actual synced VPS checkout 179720a (0.005s).
 - MCP SSH sync succeeded; transient STALE_REVISION resolved on retry. Nested Bubblewrap probe failed with namespace permission denied inside SSH execution environment; this does not establish a failure of the existing production worker sandbox.
 - M4 CONDITIONAL PASS, source complete for limited candle prototype. Remaining acceptance: isolated worker sandbox run with current adapter and example; no production changes authorized for this test. Do not repeat benchmarks or passed tests unless code changes.
+
+### M4 worker acceptance
+- External MCP restored. Import probe job 5dfe4c9306be428dba581a68cfb64df0 failed as expected because production has not deployed execution package.
+- Actual sandbox job 86623138135a4f54b121854c2dc30007 completed using exact adapter source from 179720a concatenated with periodic example (package import removed). XAU-USD M1 BID 2026-12-14–18, 6840 candles, 69 trades, initial 10000, final balance/equity 9884.37, nominal marked drawdown 138.387, spread 0.2, tick size 0.01, tick value 1, lots 0.01, execution 4.881s. Persistent result retrieved successfully.
+- M4 limited candle prototype acceptance PASS for dynamic research path; package deployment and import verification pending. No production modifications. Tick replay, margin, swap, stop-out, native MT parity and intrabar drawdown remain unsupported. Next M5 durable research library; deployment separately.
