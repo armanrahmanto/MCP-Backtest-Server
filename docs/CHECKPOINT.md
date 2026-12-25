@@ -50,3 +50,5 @@ M3 functional acceptance PASS 2026-12-26: independent OpenAI secure tunnel insta
 
 ### M5 progress
 History query and MCP tool b6da271; optional metadata and source hash 2f3dab6; standard closed-trade summary and tests e8b05bb. Focused VPS candidate tests passed. Forex-EA-Lab access and AGENTS/learning protocol verified; exchange contract documented. Actual cross-repository export/reuse and deployed MCP history acceptance pending. No production changes.
+
+- Forex-EA-Lab experiment branch exp/mcp-backtest-pilot, commit b073948, stores exact source and original job evidence. Replayed source from GitHub as job 40b31400d30047ec82c65842a09acf12; result equality true, source equality true. Legacy source hash null in export. Main untouched; deployed history and new summary acceptance pending.
