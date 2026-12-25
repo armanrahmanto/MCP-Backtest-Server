@@ -2,3 +2,6 @@
 Manual VPS run at e71f4f0a02bc5f2def6ba593cd879646f6cc22b8. Downloader 1.1.0 pinned to upstream 2fc013b45b9909effe01983d654a1a260e939ac4. Install requires --no-binary dukascopy-downloader exception to --only-binary :all:. Dependency check and one unit test (valid and invalid OHLCV cases) PASS.
 XAU-USD M1 BID, 2026-12-14 through 2026-12-18 UTC: 6840 candles, epoch 1797206400 to 1797631140, 4 gaps, zero irregular intervals, 1.578 s elapsed, 171142 bytes Parquet, 176.3 MiB peak RSS. Cache catalog and readback validation PASS. App 423 MB; disk available 23 GB. User supplied SSH output; not independently rerun.
 Gap causes unverified. Next: cache eviction/lease/recovery tests, real 500k-scale validation, dependency lock, incremental fetch and cache staging bounds. No live service deployed.
+
+## Large dataset validation
+User SSH output at 893629618d7f8631015608835505c134986afb3a: both unit tests PASS (validation, LRU, active leases, catalog reopen). XAUUSD M1 BID 2025-12-01 through 2026-11-30: 354401 candles, 6159665 bytes, 277 gaps, zero irregular intervals. Initial request 92.581 s, identical cache hit 0.201 s, peak RSS 285.5 MiB. LARGE DATA VALIDATION PASS. Gap causes, abrupt crash recovery, overlapping range reuse and strict staging quota remain unverified.
