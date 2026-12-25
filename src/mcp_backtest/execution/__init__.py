@@ -91,7 +91,11 @@ class Broker:
             a,h,l=open+s,high+s,low+s
             sl=o.sl is not None and (l<=o.sl if o.side==1 else h>=o.sl)
             tp=o.tp is not None and (h>=o.tp if o.side==1 else l<=o.tp)
-            if sl:
+            if t not in new and o.sl is not None and o.side*(a-o.sl)<=0:
+                self._close(t,a)
+            elif t not in new and o.tp is not None and o.side*(a-o.tp)>=0:
+                self._close(t,a)
+            elif sl:
                 price=o.sl if t in new else (min(a,o.sl) if o.side==1 else max(a,o.sl))
                 self._close(t,price)
             elif tp and t not in new:
