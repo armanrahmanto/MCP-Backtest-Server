@@ -2,10 +2,10 @@
 import json
 import os
 import subprocess
-import sys
 import time
 from tempfile import TemporaryFile
 from mcp_backtest.data.dukascopy import fetch_candles
+from mcp_backtest.research.sandbox import command
 
 class Worker:
     def __init__(self,store,cache,tmp_dir,timeout=120):
@@ -34,10 +34,10 @@ class Worker:
         if p.get("algorithm") != "osma_summary":
             raise ValueError("Only registered internal algorithms are enabled")
         with self.cache.lease(p["dataset"]) as path, TemporaryFile(dir=self.tmp_dir) as output:
-            request = json.dumps({"path":str(path.resolve()),"algorithm":p["algorithm"],"params":p.get("params",{})})
+            request = json.dumps({"path":"/dataset.parquet","algorithm":p["algorithm"],"params":p.get("params",{})})
             env = {k:v for k,v in os.environ.items() if k in ("PATH","PYTHONPATH","LANG","TMPDIR")}
             env.update(OPENBLAS_NUM_THREADS="1",OMP_NUM_THREADS="1",PYTHONDONTWRITEBYTECODE="1")
-            with subprocess.Popen([sys.executable,"-m","mcp_backtest.research.runner"],
+            with subprocess.Popen(command(path),
                                   stdin=subprocess.PIPE,stdout=output,stderr=output,env=env) as proc:
                 try:
                     proc.stdin.write(request.encode())
