@@ -32,6 +32,18 @@ def fetch_candles(cache, tmp_dir, symbol, timeframe, start, end, side="BID"):
         if len(codes) != 1:
             raise ValueError("Require one instrument")
         code = codes[0]
+        key = f"dukascopy:{code}:{timeframe}:{side}:{start}:{end}"
+        try:
+            with cache.lease(key) as path:
+                import pyarrow.parquet as pq
+                table = pq.read_table(path)
+                meta = validate_candles(table)
+                gaps = np.diff(table["timestamp"].to_numpy())
+                return {"key": key, **meta, "gap_count": int(np.count_nonzero(gaps > seconds)),
+                        "irregular_intervals": int(np.count_nonzero(gaps % seconds)),
+                        "source": "dukascopy", "side": side, "timezone": "UTC", "cache_hit": True}
+        except KeyError:
+            pass
         result = dl.download_series(code, tf=timeframe, start=lo, end=hi, side=side)
         if not result.ok or result.not_yet_published:
             raise RuntimeError("Incomplete download: "+result.summary())
@@ -48,4 +60,4 @@ def fetch_candles(cache, tmp_dir, symbol, timeframe, start, end, side="BID"):
         cache.put(key, table)
         return {"key": key, **meta, "gap_count": int(np.count_nonzero(gaps > seconds)),
                 "irregular_intervals": int(np.count_nonzero(gaps % seconds)),
-                "source": "dukascopy", "side": side, "timezone": "UTC"}
+                "source": "dukascopy", "side": side, "timezone": "UTC", "cache_hit": False}
