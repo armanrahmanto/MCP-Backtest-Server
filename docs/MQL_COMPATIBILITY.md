@@ -1,0 +1,2 @@
+# MQL compatibility
+Python reference independent of engine. Define indexing (0 current, 1 closed), warmup, applied price, smoothing, precision and no future data. Map MQL4 direct indicator calls vs MQL5 handles/CopyBuffer. Preserve OnTick/OnCalculate state, Bid/Ask, digits, tick size, contract size, lot step and hedging/netting. Compare same dataset and parameters with numeric tolerance; record broker differences. Manual MT4/5 validation. OsMA pilot first.
