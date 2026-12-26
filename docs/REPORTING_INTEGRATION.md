@@ -1,6 +1,6 @@
 # R5 Reporting integration and regression
 
-Status: functional acceptance PASS; performance acceptance OPEN (legacy target miss). No production deployment.
+Status: functional acceptance PASS; performance accepted with explicit tolerance (legacy target miss retained). No production deployment.
 
 ## Integrated opt-in API
 
@@ -53,3 +53,7 @@ Full dataset independent signal test: 3545 alternating artificial signals, 9 hor
 Proposed targets off <=5%, full on <=15%. Margin observed off -0.17% and on +14.40%, within targets for this workload, not statistically guaranteed. Legacy off +8.92% (baseline and off runs vary substantially), full on +61.17% (~0.573 s absolute on 50000 candles); do not claim PASS. Local diagnostic cProfile (synthetic 50000 candles, both observers on) identified per-mark curve observation, recorder mark and per-bar timestamp handling as relevant hotspots; not an apples-to-apples VPS measurement. No evidence of changed fill logic, excessive output or repeated candle replay.
 
 R5 functional PASS, performance OPEN. Next: accept legacy optional-reporting overhead explicitly given small absolute time, or narrowly optimize hot path and remeasure matching workload; do not simplify away exact observations or change proven engine arithmetic to meet a percentage. R6 deployment remains gated. No repeat of already-passed full regression unless source changes.
+
+
+### User acceptance of performance trade-off (2026-12-26)
+User explicitly accepts R5 performance tolerance in R5.1 instruction. Retain actual measured legacy off +8.92% and full on +61.17% (~0.573s absolute on 50000 candles), margin off -0.17% and on +14.40%; these are not revised measurements or general performance claims. R5 closed with tolerance, no extra optimization/benchmark authorized. R5.1 M1 execution adapter precedes R6; preserve tested engine and one worker. See [M1_EXECUTION.md](M1_EXECUTION.md).
