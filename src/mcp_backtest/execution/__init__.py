@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from math import isfinite
 from .account import MarginSpec, AccountSnapshot
 from .recorder import TradeRecorder
+from mcp_backtest.reporting.curves import AccountReporter
 from mcp_backtest.compat.trading import tick_pnl, normalize_price, normalize_lots
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class Order:
     tp: float | None = None
 
 class Broker:
-    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None, margin_spec=None, stop_out_level=50., stop_out_mode='percent', record_trades=False):
+    def __init__(self, balance, spread, tick_size, tick_value, commission=0, min_lot=None, max_lot=None, lot_step=None, margin_spec=None, stop_out_level=50., stop_out_mode='percent', record_trades=False, record_account=False):
         if not all(map(isfinite,(balance,spread,tick_size,tick_value,commission))) or min(balance,tick_size,tick_value)<=0 or min(spread,commission)<0:
             raise ValueError("Invalid broker parameters")
         self.initial_balance=balance
@@ -37,6 +38,7 @@ class Broker:
         self.ticket=0
         self.bid=None
         self.trade_recorder=TradeRecorder(spread,tick_size,tick_value,margin_spec is not None) if record_trades else None
+        self.account_reporter=AccountReporter(balance,margin_spec is not None) if record_account else None
         self.lot_spec=(min_lot,max_lot,lot_step)
         if any(x is not None for x in self.lot_spec):
             if any(x is None for x in self.lot_spec): raise ValueError('Incomplete lot specification')
@@ -107,6 +109,8 @@ class Broker:
                 return False
         self.positions[o.ticket]=(o,price)
         self.balance-=self.commission*o.lots
+        if self.account_reporter is not None:
+            self.account_reporter.balance_change(self.balance)
         if self.trade_recorder is not None:
             self.trade_recorder.fill(o.ticket,price,self.commission*o.lots)
         return True
@@ -124,6 +128,8 @@ class Broker:
         gross=self._pnl(o,entry,price)
         pnl=gross-self.commission*o.lots
         self.balance+=pnl
+        if self.account_reporter is not None:
+            self.account_reporter.balance_change(self.balance)
         self.closed.append((ticket,entry,price,pnl-self.commission*o.lots))
         if self.trade_recorder is not None:
             self.trade_recorder.close(ticket,price,gross,self.commission*o.lots,self.closed[-1][3],reason)
@@ -140,6 +146,8 @@ class Broker:
         self.min_equity=min(self.min_equity,a.equity)
         self.peak=max(self.peak,a.equity)
         self.drawdown=max(self.drawdown,self.peak-a.equity)
+        if self.account_reporter is not None:
+            self.account_reporter.observe(a.balance,a.equity,a.used_margin,ruin=a.ruined and not self.account_ruin)
         self.account_ruin=self.account_ruin or a.ruined
         while self.positions:
             level=a.margin_level if self.stop_out_mode=='percent' else a.free_margin
@@ -153,6 +161,8 @@ class Broker:
             a=self.account_snapshot(bid)
             self.min_equity=min(self.min_equity,a.equity)
             self.drawdown=max(self.drawdown,self.peak-a.equity)
+            if self.account_reporter is not None:
+                self.account_reporter.observe(a.balance,a.equity,a.used_margin,risk_closed=True,ruin=a.ruined and not self.account_ruin)
             self.account_ruin=self.account_ruin or a.ruined
         if self.account_ruin:
             if self.trade_recorder is not None:
@@ -167,6 +177,8 @@ class Broker:
         self.equity=self.balance+sum(self._pnl(o,p,self.bid+(self.spread if o.side==-1 else 0)) for o,p in self.positions.values())
         self.peak=max(self.peak,self.equity)
         self.drawdown=max(self.drawdown,self.peak-self.equity)
+        if self.account_reporter is not None and self.margin_spec is None:
+            self.account_reporter.observe(self.balance,self.equity)
 
     def summary(self):
         profits=[p for _,_,_,p in self.closed]
@@ -261,6 +273,8 @@ class Broker:
             raise ValueError("Invalid OHLC")
         if self.trade_recorder is not None:
             self.trade_recorder.begin_bar(timestamp)
+        if self.account_reporter is not None:
+            self.account_reporter.begin_bar(timestamp)
         if self.margin_spec is not None:
             self._margin_bar(open,high,low,close)
             return
