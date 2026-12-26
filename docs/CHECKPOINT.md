@@ -72,3 +72,6 @@ M1–M6 implemented; candidate c494db4 passed nine focused dynamic VPS tests (jo
 
 ### Account margin production acceptance — PASS
 Deployed bf486af via root VPS procedure; import PASS, API and worker active. Tunnel stopped during service restart and was started separately; connector refresh succeeded. Workspace permanent regression 9/9 PASS via python3 (247 ms). External production sandbox job 4d8cee5e870147f3b94affde9aa1990a imported installed module and returned all nine cases PASS. Milestone closed for optional single-symbol OHLC scope; native MT parity and tick replay remain unverified. Future deployment must check dedicated backtest tunnel after service restart.
+
+## Reporting and signal analysis — planned 2026-12-26
+Read-only audit and additive R0–R6 roadmap recorded in [REPORTING_SIGNAL_ROADMAP.md](REPORTING_SIGNAL_ROADMAP.md). Scope: Standard Statistics, optional Trade Recorder + MAE/MFE, Account Statistics & Curve, independent Signal Analyzer. Retain historical milestones, engine, simulator, optimizer and existing MCP contract. Next (when implementation authorized): R0 baseline/result contract. This checkpoint is documentation only; no source, test, deployment or VPS changes, and no new acceptance claimed.
