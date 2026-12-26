@@ -1,8 +1,11 @@
 """Local MCP API; worker exclusively owns candle cache writes."""
 import sqlite3
 from pathlib import Path
+from typing import Annotated
+from pydantic import Field
 from mcp.server.fastmcp import FastMCP
 from mcp_backtest.jobs.store import JobStore
+from mcp_backtest.jobs.limits import DEFAULT_TIMEOUT, MIN_TIMEOUT, MAX_TIMEOUT, validate_timeout
 
 BASE = Path("/var/lib/mcp-backtest")
 mcp = FastMCP("MCP Backtest Server",host="127.0.0.1",port=8767,
@@ -17,7 +20,9 @@ def server_status() -> dict:
     with store().connection() as db:
         counts = dict(db.execute("SELECT status,count(*) FROM jobs GROUP BY status").fetchall())
     return {"jobs":counts,"max_candles":1000000,"default_candles":500000,
-            "max_history_years":10,"workers":1,"live_trading":False}
+            "max_history_years":10,"workers":1,"live_trading":False,
+            "default_timeout_seconds":DEFAULT_TIMEOUT,"min_timeout_seconds":MIN_TIMEOUT,
+            "max_timeout_seconds":MAX_TIMEOUT}
 
 @mcp.tool()
 def data_catalog() -> list[dict]:
@@ -39,22 +44,27 @@ def data_fetch(symbol:str,timeframe:str,start:str,end:str,side:str="BID") -> dic
     return {"job_id":id_,"status":"queued"}
 
 @mcp.tool()
-def research_run(dataset:str,source:str,params:dict|None=None,algorithm:str="dynamic",category:str="uncategorized",version:str="1") -> dict:
-    """Queue Python source defining research(data, params), returning a JSON dictionary."""
+def research_run(dataset:str,source:str,params:dict|None=None,algorithm:str="dynamic",category:str="uncategorized",version:str="1",
+                 timeout_seconds:Annotated[int, Field(strict=True, ge=MIN_TIMEOUT, le=MAX_TIMEOUT)]=DEFAULT_TIMEOUT) -> dict:
+    """Queue Python research with a bounded per-job execution timeout in seconds."""
+    timeout_seconds = validate_timeout(timeout_seconds)
     if not source.strip() or len(source.encode())>65536:
         raise ValueError("Source must contain 1–65536 bytes")
     if not any(r["key"]==dataset for r in data_catalog()):
         raise ValueError("Unknown cached dataset")
     if any(not x.strip() or len(x)>128 for x in (algorithm,category,version)):
         raise ValueError("Invalid algorithm metadata")
-    id_ = store().submit("research",dict(dataset=dataset,execution_mode="dynamic",algorithm=algorithm,category=category,version=version,source=source,params=params or {}))
-    return {"job_id":id_,"status":"queued"}
+    id_ = store().submit("research",dict(dataset=dataset,execution_mode="dynamic",algorithm=algorithm,category=category,version=version,source=source,params=params or {},timeout_seconds=timeout_seconds))
+    return {"job_id":id_,"status":"queued","timeout_seconds":timeout_seconds}
 
 @mcp.tool()
 def job_status(job_id:str) -> dict:
     """Read job state; progress is coarse, not a measured ETA."""
     j = store().get(job_id)
-    return {k:v for k,v in j.items() if k not in ("payload","result")}
+    status = {k:v for k,v in j.items() if k not in ("payload","result")}
+    if j["kind"] == "research":
+        status["timeout_seconds"] = j["payload"].get("timeout_seconds", DEFAULT_TIMEOUT)
+    return status
 
 @mcp.tool()
 def job_cancel(job_id:str) -> dict:

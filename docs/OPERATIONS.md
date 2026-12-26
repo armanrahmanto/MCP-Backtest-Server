@@ -10,3 +10,6 @@ Verify clean checkout, target SHA and ancestry. Stop tunnel and API to prevent n
 
 ## State
 Preserve jobs.sqlite and cache catalog/data; do not commit raw data or credentials. Inspect job status before retrying. Recovery of interrupted jobs is bounded by existing store behavior; abrupt crash, full restore drill and comprehensive security audit have not been accepted. No live trading.
+
+## Research job timeout
+`research_run(..., timeout_seconds=120)` accepts an integer from 10 to 1800 (seconds). Omission and old queued payloads use 120; the API stores the selected value and the worker validates it again. server_status reports all three bounds; research job_status reports the effective timeout. The wall-clock budget starts at subprocess launch (not queue wait or cache lease); stdin is a temporary request file so a blocked pipe write cannot bypass the deadline. Polling and process cleanup can add slight overhead. Data-fetch policy is unchanged. Cancellation and single-worker lock are unchanged. The 80% CPU quota, memory, task and output caps remain unchanged; longer jobs occupy the only worker until completion/cancellation/deadline. Refresh the MCP connector after deployment to expose the optional parameter. Do not rerun failed benchmarks without inspecting their cause.
