@@ -98,5 +98,13 @@ def algorithm_get(category:str, algorithm:str, version:str) -> dict:
     """Retrieve exact registered source and verified SHA-256."""
     return AlgorithmRegistry(store()).get(category,algorithm,version)
 
+@mcp.tool()
+def research_run_registered(dataset:str, category:str, algorithm:str, version:str, params:dict|None=None,
+                            timeout_seconds:Annotated[int, Field(strict=True, ge=MIN_TIMEOUT, le=MAX_TIMEOUT)]=DEFAULT_TIMEOUT) -> dict:
+    """Queue an exact registered version using the existing isolated research execution path."""
+    entry = AlgorithmRegistry(store()).get(category,algorithm,version)
+    return research_run(dataset=dataset,source=entry["source"],params=params,algorithm=algorithm,
+                        category=category,version=version,timeout_seconds=timeout_seconds)
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
