@@ -121,3 +121,6 @@ L0 audit: existing jobs.sqlite persists source/hash and metadata; M5 GitHub exch
 
 ### L2–L3 functional acceptance (2026-12-27)
 L3 ea722a4 adds research_run_registered via existing research_run, retaining exact source in job payload. Integration fixtures cfc8094. First sandbox job eae72a4a9d0d42339ff1ba760322a3ac failed due to mock cleanup in proxy harness, not established production defect; corrected module namespace harness job 2d40a3fc7a9d45058b9f8fe08390f19a passed 2/2 in 0.025s (payload equality and rejection without queue). Source fetched at cfc8094, imports adapted, FastMCP/Field stubbed; real MCP schema and installed runtime still pending. L1–L3 functional fixtures total 6/6 PASS. No production changes. Next L4 exchange contract and pilot; L5 deployment and actual connector validation.
+
+### L4 exchange contract (2026-12-27)
+Contract e5072de: local lookup first, pinned Forex-EA-Lab reference on miss, explicit registration and hash comparison, registered execution, export exact source/evidence. Existing exp/mcp-backtest-pilot periodic-execution/1 reference verified by tree listing; no Forex repository writes. Pilot and real MCP schema acceptance pending deployment. Deploy using OPERATIONS.md, backup SQLite, focused native Python tests before service interruption, preserve queue/cache, refresh connector. No engine or worker changes.
