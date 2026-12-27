@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import Field
 from mcp.server.fastmcp import FastMCP
 from mcp_backtest.jobs.store import JobStore
+from mcp_backtest.research.registry import AlgorithmRegistry
 from mcp_backtest.jobs.limits import DEFAULT_TIMEOUT, MIN_TIMEOUT, MAX_TIMEOUT, validate_timeout
 
 BASE = Path("/var/lib/mcp-backtest")
@@ -81,6 +82,21 @@ def result_get(job_id:str) -> dict:
 def research_list(dataset:str|None=None,limit:int=20,offset:int=0,category:str|None=None,algorithm:str|None=None) -> list[dict]:
     """List persistent research jobs; use result_get for full source and results."""
     return store().research_list(dataset,limit,offset,category,algorithm)
+
+@mcp.tool()
+def algorithm_register(category:str, algorithm:str, version:str, source:str) -> dict:
+    """Register immutable reusable Python source; registration does not execute or validate strategy behavior."""
+    return AlgorithmRegistry(store()).register(category,algorithm,version,source)
+
+@mcp.tool()
+def algorithm_list(category:str|None=None, algorithm:str|None=None, limit:int=20, offset:int=0) -> list[dict]:
+    """List registered algorithm versions without source."""
+    return AlgorithmRegistry(store()).list(category,algorithm,limit,offset)
+
+@mcp.tool()
+def algorithm_get(category:str, algorithm:str, version:str) -> dict:
+    """Retrieve exact registered source and verified SHA-256."""
+    return AlgorithmRegistry(store()).get(category,algorithm,version)
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
